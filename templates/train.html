@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChurnCast — Train Model</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --card: #1a1d27;
+            --border: #2a2d3a;
+            --accent: #6c63ff;
+            --accent-hover: #857dff;
+            --text: #e4e6f0;
+            --muted: #8b8fa8;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        .wrapper { width: 100%; max-width: 540px; }
+        .logo {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+        .logo h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6c63ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+        }
+        .logo p { color: var(--muted); margin-top: 0.4rem; font-size: 0.9rem; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+        }
+        .card h2 { font-size: 1.15rem; margin-bottom: 0.5rem; }
+        .card .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; line-height: 1.5; }
+
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 2.5rem 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            position: relative;
+        }
+        .drop-zone:hover, .drop-zone.drag-over {
+            border-color: var(--accent);
+            background: rgba(108, 99, 255, 0.06);
+        }
+        .drop-zone input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+        }
+        .drop-zone .icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+        .drop-zone p { color: var(--muted); font-size: 0.9rem; }
+        .drop-zone strong { color: var(--text); }
+        .file-name {
+            margin-top: 1rem;
+            font-size: 0.85rem;
+            color: var(--accent);
+            display: none;
+            word-break: break-all;
+        }
+
+        .schema-box {
+            background: rgba(108, 99, 255, 0.06);
+            border: 1px solid rgba(108, 99, 255, 0.2);
+            border-radius: 10px;
+            padding: 1rem 1.2rem;
+            margin-top: 1.5rem;
+            font-size: 0.8rem;
+            color: var(--muted);
+            line-height: 1.8;
+        }
+        .schema-box strong { color: var(--text); display: block; margin-bottom: 0.4rem; }
+        .cols { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.5rem; }
+        .tag {
+            background: rgba(108,99,255,0.15);
+            color: #a78bfa;
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 0.75rem;
+        }
+
+        .btn {
+            width: 100%;
+            margin-top: 1.5rem;
+            padding: 0.85rem;
+            background: var(--accent);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .btn:hover { background: var(--accent-hover); }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .status {
+            margin-top: 1.2rem;
+            padding: 0.9rem 1rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: none;
+        }
+        .status.success { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); color: var(--success); }
+        .status.error   { background: rgba(239,68,68,0.1);  border: 1px solid rgba(239,68,68,0.3);  color: var(--error); }
+        .status.info    { background: rgba(108,99,255,0.1); border: 1px solid rgba(108,99,255,0.3); color: #a78bfa; }
+
+        .spinner {
+            display: inline-block;
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 1.5rem;
+            color: var(--muted);
+            font-size: 0.85rem;
+            text-decoration: none;
+        }
+        .back-link:hover { color: var(--text); }
+    </style>
+</head>
+<body>
+    <div class="wrapper">
+        <div class="logo">
+            <h1>⚡ ChurnCast</h1>
+            <p>Retrain the churn prediction model with fresh data</p>
+        </div>
+
+        <div class="card">
+            <h2>Upload Training Dataset</h2>
+            <p class="subtitle">
+                Upload the <strong>raw (un-processed) CSV</strong> file containing customer data.
+                The pipeline will handle imputation, encoding, feature engineering, and scaling automatically.
+            </p>
+
+            <form id="trainForm" enctype="multipart/form-data">
+                <div class="drop-zone" id="dropZone">
+                    <input type="file" name="file" id="fileInput" accept=".csv" />
+                    <div class="icon">📂</div>
+                    <p><strong>Click to browse</strong> or drag & drop your CSV here</p>
+                    <p style="margin-top:0.3rem">Only .csv files accepted</p>
+                </div>
+                <div class="file-name" id="fileName"></div>
+
+                <div class="schema-box">
+                    <strong>Required columns in your CSV:</strong>
+                    <div class="cols">
+                        <span class="tag">Tenure</span>
+                        <span class="tag">CityTier</span>
+                        <span class="tag">WarehouseToHome</span>
+                        <span class="tag">HourSpendOnApp</span>
+                        <span class="tag">NumberOfDeviceRegistered</span>
+                        <span class="tag">SatisfactionScore</span>
+                        <span class="tag">NumberOfAddress</span>
+                        <span class="tag">Complain</span>
+                        <span class="tag">OrderAmountHikeFromlastYear</span>
+                        <span class="tag">CouponUsed</span>
+                        <span class="tag">OrderCount</span>
+                        <span class="tag">DaySinceLastOrder</span>
+                        <span class="tag">CashbackAmount</span>
+                        <span class="tag">Gender</span>
+                        <span class="tag">PreferedOrderCat</span>
+                        <span class="tag">MaritalStatus</span>
+                        <span class="tag">PreferredLoginDevice</span>
+                        <span class="tag">PreferredPaymentMode</span>
+                        <span class="tag">Churn</span>
+                    </div>
+                </div>
+
+                <button class="btn" id="trainBtn" type="submit" disabled>Upload & Train</button>
+            </form>
+
+            <div class="status" id="statusBox"></div>
+        </div>
+
+        <a class="back-link" href="/">← Back to Prediction</a>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone  = document.getElementById('dropZone');
+        const fileNameEl = document.getElementById('fileName');
+        const trainBtn  = document.getElementById('trainBtn');
+        const statusBox = document.getElementById('statusBox');
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length) {
+                fileNameEl.textContent = '📄 ' + fileInput.files[0].name;
+                fileNameEl.style.display = 'block';
+                trainBtn.disabled = false;
+            }
+        });
+
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                fileNameEl.textContent = '📄 ' + fileInput.files[0].name;
+                fileNameEl.style.display = 'block';
+                trainBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('trainForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!fileInput.files.length) return;
+
+            trainBtn.disabled = true;
+            trainBtn.innerHTML = '<span class="spinner"></span>Training in progress…';
+            showStatus('info', 'Training pipeline started. This may take a few minutes…');
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            try {
+                const res = await fetch('/train-upload', { method: 'POST', body: formData });
+                const text = await res.text();
+                if (res.ok && !text.toLowerCase().includes('error')) {
+                    showStatus('success', '✅ ' + text);
+                } else {
+                    showStatus('error', '❌ ' + text);
+                }
+            } catch (err) {
+                showStatus('error', '❌ Network error: ' + err.message);
+            } finally {
+                trainBtn.disabled = false;
+                trainBtn.textContent = 'Upload & Train';
+            }
+        });
+
+        function showStatus(type, msg) {
+            statusBox.className = 'status ' + type;
+            statusBox.textContent = msg;
+            statusBox.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
